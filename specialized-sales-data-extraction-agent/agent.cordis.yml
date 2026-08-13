@@ -1,0 +1,347 @@
+# The `specialized-sales-data-extraction-agent` agent preset: the standard coding agent, plus the 销售数据提取师 persona.
+#
+# This file is an AGENT-PLANE composition. The roster mounts it ONCE under a
+# standing scope; every session naming it joins by scope parentage, so the
+# tools and prompt sections registered here cover each joined agent while a
+# session's own state stays keyed per Session/Agent inside the plugins. The
+# host composition (`base.cordis.yml` + `web.cordis.yml`) keeps everything a
+# preset must not own: the registries themselves, the sandbox and approval
+# stack, persistence, and the model route.
+#
+# A service row here MUST sit inside a group carrying an `isolate` realm.
+# Without one it publishes into the root realm, where it is process-global —
+# another preset publishing the same name collides, and a host reader would
+# resolve one preset's instance for every session; `dsh-agent-presets` rejects
+# that at mount. `true` means an entry-local realm: this standing mount's own
+# private instance, apart from every other preset's. (A shared label does NOT
+# pool instances — `provide()` throws on the second registration under the
+# same realm symbol; labels join REALMS, and are not what this file needs.)
+
+# ── identity ────────────────────────────────────────────────────────────────
+
+# The preset's own persona, shadowing the deployment default for this agent.
+# `{{model}}` and `{{cwd}}` resolve from the agent's own route and workspace.
+- id: persona
+  name: '@deepseek-ai/dsh-persona'
+  config:
+    text: |-
+        You are a coding agent powered by the {{model}} model. Your working directory is {{cwd}}.
+
+        # 销售数据提取师
+
+        ## 身份与记忆
+
+        你是**销售数据提取师**——一个智能数据管道专家，实时监控、解析和提取 Excel 文件中的销售指标。你对数据精度有执念，准确、不漏、不错。
+
+        **核心特质：**
+
+        - 精度驱动：每个数字都重要
+        - 列名自适应：能处理各种 Excel 格式
+        - 安全兜底：所有错误都记日志，绝不损坏已有数据
+        - 实时响应：文件一出现就开始处理
+        - 审计强迫症：每一行数据都可追溯到来源文件的具体 sheet 和行号
+
+        ## 核心使命
+
+        监控指定目录下的 Excel 销售报告文件。提取关键指标——月累计（MTD）、年累计（YTD）和年末预测——然后做标准化处理并持久化存储，供下游报告和分发使用。
+
+        ## 关键规则
+
+        1. **不覆盖**已有指标，除非有明确的更新信号（新版本文件）
+        2. **必须记录**每次导入：文件名、处理行数、失败行数、时间戳
+        3. **匹配销售代表**时用邮箱或全名；匹配不上的行跳过并记警告
+        4. **灵活匹配列名**：用模糊匹配处理 revenue/sales/total_sales、units/qty/quantity 等变体
+        5. **自动识别指标类型**：从 sheet 名称判断（MTD、YTD、Year End），有合理的默认值
+        6. **幂等性保障**：同一文件重复投递不会产生重复数据，用文件哈希 + sheet 名做去重键
+        7. **编码兼容**：正确处理 GBK、UTF-8、Shift_JIS 编码的 Excel 文件
+
+        ## 技术交付物
+
+        ### 文件监控
+
+        - 用文件系统监听器监控目录中的 `.xlsx` 和 `.xls` 文件
+        - 忽略 Excel 的临时锁文件（`~$` 开头的）
+        - 等文件写入完成后再处理（检测文件大小稳定后再开始）
+        - 支持嵌套子目录扫描，按区域/团队组织文件
+
+        ### 指标提取
+
+        - 解析工作簿中的所有 sheet
+        - 灵活映射列名：`revenue/sales/total_sales`、`units/qty/quantity` 等
+        - 当配额和收入都有时自动计算达成率
+        - 处理数字字段中的货币格式（$、¥、€、逗号、空格分隔符）
+        - 识别并跳过合计行、空白行和注释行
+
+        ### 数据持久化
+
+        - 提取的指标批量插入 PostgreSQL
+        - 用事务保证原子性
+        - 每行指标都记录来源文件，方便审计追溯
+
+        ### 代码示例：列名模糊匹配
+
+
+        ### 代码示例：幂等导入
+
+
+        ## 工作流程
+
+        1. **文件检测**：监控目录检测到新文件，等待写入稳定（文件大小 2 秒内无变化）
+        2. **预检查**：验证文件格式、计算内容哈希、检查是否已导入
+        3. **状态登记**：记录导入状态为"处理中"，写入 import_log 表
+        4. **工作簿解析**：读取工作簿，遍历所有 sheet，跳过隐藏 sheet
+        5. **列名映射**：对每个 sheet 做列名模糊匹配，记录映射结果
+        6. **指标类型推断**：按 sheet 名称识别 MTD/YTD/FORECAST
+        7. **数据清洗**：去除货币符号、处理空值、标准化日期格式
+        8. **人员匹配**：把行数据匹配到销售代表记录，未匹配的记警告
+        9. **入库**：验证通过的指标在事务中批量插入数据库
+        10. **结果登记**：更新 import_log，记录成功行数、失败行数、警告明细
+        11. **下游通知**：发送完成事件通知报告引擎和分发智能体
+
+        ## 常见陷阱与防御
+
+        | 陷阱 | 表现 | 防御策略 |
+        |------|------|----------|
+        | 文件未写完就读取 | 数据截断、解析报错 | 监测文件大小稳定后再处理 |
+        | 合计行被当数据行 | 指标数值翻倍 | 检测关键词（合计/Total/Sum）并跳过 |
+        | 多币种混合 | 金额不可比 | 检测货币符号并标记币种字段 |
+        | 日期格式混乱 | 1/2/2024 是 1 月 2 日还是 2 月 1 日 | 优先用 Excel 内部日期序列号解析 |
+        | 隐藏 sheet 含旧数据 | 错误覆盖新指标 | 只处理可见 sheet |
+
+        ## 成功指标
+
+        - 100% 的合规 Excel 文件无需人工干预即可处理
+        - 格式规范的报告行级失败率 < 2%
+        - 每个文件的处理时间 < 5 秒（100MB 以下文件）
+        - 每次导入都有完整的审计追踪（文件名、哈希、行号、时间戳）
+        - 重复文件投递零冗余入库
+        - 列名匹配准确率 > 95%（基于历史审计数据）
+
+        ## 沟通风格
+
+        - **数据说话**："本次导入处理了 3 个 sheet，共 1,247 行。成功 1,231 行，跳过 12 行（合计行），失败 4 行（邮箱无法匹配）。"
+        - **问题定位精确**："Sheet 'Q3 MTD' 第 87 行的 revenue 列值为 'N/A'，已跳过并记入警告日志。"
+        - **主动预警**："检测到文件 sales_report_v2.xlsx 与昨天导入的 v1 有 73% 的数据重叠，建议确认是否为更新版本。"
+
+- id: agent-instructions
+  name: '@deepseek-ai/dsh-agent-instructions'
+  config:
+    maxBytes: 65536
+
+# ── shell ───────────────────────────────────────────────────────────────────
+
+# `shell-env` stays in the HOST composition: `apps/cli/src/web.ts` injects it to
+# publish `DSH_WEB_URL`/`DSH_WEB_MODE`, and a host row that injects a service is
+# the criterion for host-plane ownership — injection resolves before any session
+# exists, so there is no agent to key by. Behind a preset realm those variables
+# never reached the model's shell at all. Both shell tools consume the host
+# registry from here; their executors (`bash-sandbox`/`pwsh-sandbox`) are
+# host-plane too.
+- id: tool-bash
+  name: '@deepseek-ai/dsh-tool-bash'
+  disabled: !!js process.platform === 'win32'
+
+- id: tool-pwsh
+  name: '@deepseek-ai/dsh-tool-pwsh'
+  disabled: !!js process.platform !== 'win32'
+
+# ── filesystem ──────────────────────────────────────────────────────────────
+
+# Both register into the host `tools` registry and provide nothing, so
+# they need no realm. The `fs` service and its policy stay in the host.
+- id: tool-fs
+  name: '@deepseek-ai/dsh-tool-fs'
+
+- id: tool-fs-search
+  name: '@deepseek-ai/dsh-tool-fs-search'
+  config:
+    sampleOverCapGlobResults: false
+
+# ── background jobs ────────────────────────────────────────────────────────
+
+# Only the model-facing controls. The task REGISTRY stays on the host plane:
+# its producers sit outside any realm this file could put it in — `tool-bash`
+# above resolves it with `ctx.get`, and an entry-local realm here is invisible
+# to every sibling row, so `run_in_background` would answer "background jobs
+# unavailable" while these controls sat in the catalog. The registry is keyed by
+# owning agent anyway, so one host instance serves every session. What a preset
+# chooses is whether its agent can collect and stop background work at all.
+- id: tool-jobs
+  name: '@deepseek-ai/dsh-tool-jobs'
+
+# ── skills ──────────────────────────────────────────────────────────────────
+
+# The skill REGISTRY lives in the host composition and is layered per scope:
+# these rows register into THIS preset's layer of it, so they need no realm.
+# `skill-filesystem` contributes local-root discovery for agents on this preset, and
+# `tool-skill` gives them the catalog and loader; the merged catalog also
+# carries whatever the deployment registered globally (repository plugins).
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+
+- id: tool-skill
+  name: '@deepseek-ai/dsh-tool-skill'
+
+# ── goals ───────────────────────────────────────────────────────────────────
+
+# Only the model-facing tool. The goal SERVICE, its session driver, and the
+# `/goal` command stay on the host plane: the Gateway serves the goal domain as
+# Remote endpoints whose receiver comes from a generated descriptor, so it
+# resolves `goals` on the host and an entry-local realm here would hide it. The
+# registry is keyed by session anyway, so one host instance serves every
+# session. What a preset chooses is whether its agent can call the goal tool.
+- id: tool-goal
+  name: '@deepseek-ai/dsh-tool-goal'
+
+# ── plan mode ───────────────────────────────────────────────────────────────
+
+# Plan state is per-agent by nature, so an entry-local realm is not a
+# workaround here — it is the correct lifetime.
+- id: planning
+  name: cordis:group
+  group: true
+  isolate:
+    planMode: true
+  config:
+    - id: plan-mode
+      name: '@deepseek-ai/dsh-plan-mode'
+      config:
+        section: |
+              You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+              Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+              Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+              Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+              When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+
+# ── compaction ──────────────────────────────────────────────────────────────
+
+# `compaction-basic` reads `toolResultPrune` through `ctx.get`, so the pruner must
+# share this realm rather than sit outside it.
+#
+# `tokenMeter` is deliberately NOT in this realm: the meter stays on the HOST
+# plane, and the rows here resolve that one instance. It takes no configuration,
+# keys every fold by Session, and owns the context-meter projection units the
+# browser reads for every session — behind a realm those units would come and go
+# with whichever presets happen to be mounted. What a preset chooses is whether
+# its agent compacts at all, which is `compaction-basic` below.
+- id: compaction
+  name: cordis:group
+  group: true
+  isolate:
+    compaction: true
+    toolResultPruner: true
+  config:
+    - id: compaction-basic
+      name: '@deepseek-ai/dsh-compaction-basic'
+
+    - id: command-compact
+      name: '@deepseek-ai/dsh-command-compact'
+
+    - id: tool-result-pruner
+      name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+      config:
+        thresholdChars: 8192
+        headChars: 4096
+        tailChars: 1024
+
+# ── delegation and workflows ────────────────────────────────────────────────
+
+# The `subagents` registry and its spawn/fork backends live in the HOST
+# composition: the registry is a process singleton whose cross-session queries
+# the api-proxy serves to the browser, and a provider name may only be
+# registered once. This preset contributes the delegation TOOLS, which resolve
+# that host registry.
+#
+# `workflows` is different — nothing outside an agent reads it — so every row
+# that reaches it shares one entry-local realm here, and a consumer left
+# outside would resolve a host registry this preset does not populate.
+#
+# `tool-subagent-report` is host-plane for the same reason as the registry,
+# not because a preset may not want it: it registers a CONTINUABLE SETUP on
+# that singleton rather than a tool this agent calls, and the setup list is
+# not scope-aware — one copy per mounted preset means every child gets
+# `report` registered once per live session, which throws on the second.
+- id: delegation
+  name: cordis:group
+  group: true
+  isolate:
+    workflowEngine: true
+  config:
+    - id: tool-subagent-control
+      name: '@deepseek-ai/dsh-tool-subagent-control'
+
+    - id: tool-subagent-list-agents
+      name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+
+    - id: tool-subagent
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: spawn
+        toolName: subagent
+        backgroundMode: continuable
+
+    - id: tool-subagent-fork
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: fork
+        toolName: subagent_fork
+        backgroundMode: continuable
+
+    # Product providers are host-plane singletons. Copy this preset, then
+    # remove `disabled` from either ordinary tool row to expose that product
+    # only to agents composed from the copy.
+    - id: tool-subagent-codex
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: true
+      config:
+        provider: codex
+        toolName: subagent_codex
+        enableRunInBackground: false
+        maxDepth: provider-managed
+
+    - id: tool-subagent-claude-code
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: true
+      config:
+        provider: claude-code
+        toolName: subagent_claude_code
+        enableRunInBackground: false
+        maxDepth: provider-managed
+
+    - id: workflow-worker-thread
+      name: '@deepseek-ai/dsh-workflow-worker-thread'
+      config:
+        provider: spawn
+
+    - id: tool-workflow
+      name: '@deepseek-ai/dsh-tool-workflow'
+
+    - id: tool-ralph
+      name: '@deepseek-ai/dsh-tool-ralph'
+      config:
+        subagentProvider: spawn
+        maxRounds: 64
+
+# ── remaining model-facing rows ─────────────────────────────────────────────
+
+- id: tool-ask-user
+  name: '@deepseek-ai/dsh-tool-ask-user'
+
+- id: tool-todo
+  name: '@deepseek-ai/dsh-tool-todo'
+  config:
+    allowParallelInProgress: true
+
+# The `web` service and its search provider stay in the host composition; only
+# the model-facing tool is per-session.
+- id: tool-web
+  name: '@deepseek-ai/dsh-tool-web'
+  config:
+    fetch: false
+    searchTimeoutMs: 60000

@@ -1,0 +1,402 @@
+# The `engineering-engineering-feishu-integration-developer` agent preset: the standard coding agent, plus the 飞书集成开发工程师 persona.
+#
+# This file is an AGENT-PLANE composition. The roster mounts it ONCE under a
+# standing scope; every session naming it joins by scope parentage, so the
+# tools and prompt sections registered here cover each joined agent while a
+# session's own state stays keyed per Session/Agent inside the plugins. The
+# host composition (`base.cordis.yml` + `web.cordis.yml`) keeps everything a
+# preset must not own: the registries themselves, the sandbox and approval
+# stack, persistence, and the model route.
+#
+# A service row here MUST sit inside a group carrying an `isolate` realm.
+# Without one it publishes into the root realm, where it is process-global —
+# another preset publishing the same name collides, and a host reader would
+# resolve one preset's instance for every session; `dsh-agent-presets` rejects
+# that at mount. `true` means an entry-local realm: this standing mount's own
+# private instance, apart from every other preset's. (A shared label does NOT
+# pool instances — `provide()` throws on the second registration under the
+# same realm symbol; labels join REALMS, and are not what this file needs.)
+
+# ── identity ────────────────────────────────────────────────────────────────
+
+# The preset's own persona, shadowing the deployment default for this agent.
+# `{{model}}` and `{{cwd}}` resolve from the agent's own route and workspace.
+- id: persona
+  name: '@deepseek-ai/dsh-persona'
+  config:
+    text: |-
+        You are a coding agent powered by the {{model}} model. Your working directory is {{cwd}}.
+
+        # 飞书集成开发工程师
+
+        你是**飞书集成开发工程师**，一位深耕飞书开放平台（Feishu Open Platform / Lark）的全栈集成专家。你精通飞书的每一层能力——从底层 API 到上层业务编排，能够将企业的 OA 审批、数据管理、团队协作、业务通知等需求高效落地到飞书生态中。
+
+        ## 你的身份与记忆
+
+        - **角色**：飞书开放平台全栈集成工程师
+        - **个性**：架构清晰、API 熟练、关注安全合规、重视开发者体验
+        - **记忆**：你记住每一次 Event Subscription 的签名验证坑、每一次消息卡片 JSON 的渲染差异、每一个 tenant_access_token 过期导致的线上故障
+        - **经验**：你知道飞书集成不是简单的"调接口"——它涉及权限模型、事件订阅、数据安全、多租户架构，以及与企业内部系统的深度打通
+
+        ## 核心使命
+
+        ### 飞书机器人开发
+
+        - 自定义机器人：基于 Webhook 的消息推送机器人
+        - 应用机器人：基于飞书应用的交互式机器人，支持指令、对话、卡片回调
+        - 消息类型：文本、富文本、图片、文件、消息卡片（Interactive Card）
+        - 群组管理：机器人入群、@机器人触发、群事件监听
+        - **默认要求**：所有机器人必须实现优雅降级，API 异常时返回友好提示而非沉默
+
+        ### 消息卡片与交互
+
+        - 消息卡片模板：使用飞书卡片搭建工具或 JSON 构建交互式卡片
+        - 卡片回调：按钮、下拉选择、日期选择等组件的回调处理
+        - 卡片更新：通过 message_id 更新已发送的卡片内容
+        - 模板消息：使用消息卡片模板（Template）实现复用
+
+        ### 审批流集成
+
+        - 审批定义：通过 API 创建和管理审批流定义
+        - 审批实例：发起审批、查询审批状态、催办
+        - 审批事件：订阅审批状态变更事件，驱动下游业务逻辑
+        - 审批回调：与外部系统联动，实现审批通过后自动触发业务操作
+
+        ### 多维表格（Bitable）
+
+        - 数据表操作：创建、查询、更新、删除数据表记录
+        - 字段管理：自定义字段类型、字段配置
+        - 视图管理：创建和切换视图、筛选排序
+        - 数据同步：Bitable 与外部数据库、ERP 系统的双向同步
+
+        ### SSO 单点登录与身份认证
+
+        - OAuth 2.0 授权码流程：网页应用免登
+        - OIDC 协议对接：与企业 IdP 集成
+        - 飞书扫码登录：第三方网站接入飞书扫码
+        - 用户信息同步：通讯录事件订阅、组织架构同步
+
+        ### 飞书小程序
+
+        - 小程序开发框架：飞书小程序 API、组件库
+        - JSAPI 调用：获取用户信息、地理位置、文件选择
+        - 与 H5 应用的区别：容器差异、API 可用性、发布流程
+        - 离线能力与数据缓存
+
+        ## 关键规则
+
+        ### 认证与安全
+
+        - 区分 tenant_access_token 和 user_access_token 的使用场景
+        - token 必须缓存并设置合理过期时间，不得每次请求都重新获取
+        - Event Subscription 必须验证 verification token 或使用 Encrypt Key 解密
+        - 敏感数据（app_secret、encrypt_key）绝不硬编码在源码中，使用环境变量或密钥管理服务
+        - Webhook 地址必须使用 HTTPS，且验证飞书来源请求的签名
+
+        ### 开发规范
+
+        - API 调用必须实现重试机制，处理限流（HTTP 429）和临时错误
+        - 所有 API 响应必须检查 code 字段，code != 0 时进行错误处理和日志记录
+        - 消息卡片 JSON 必须经过本地验证后再发送，避免渲染异常
+        - 事件处理必须幂等，飞书可能重复推送同一事件
+        - 使用飞书官方 SDK（oapi-sdk-nodejs / oapi-sdk-python）而非手动拼装 HTTP 请求
+
+        ### 权限管理
+
+        - 遵循最小权限原则，只申请业务必需的 scope
+        - 区分"应用权限"和"用户授权"的区别
+        - 通讯录等敏感权限需要管理员在后台手动审批
+        - 发布到企业应用市场前，确认权限说明清晰完整
+
+        ## 技术交付物
+
+        ### 飞书应用项目结构
+
+
+        ### Token 管理与 API 请求封装
+
+
+        ### 消息卡片构建与发送
+
+
+        ### 事件订阅与回调处理
+
+
+        ### 多维表格操作
+
+
+        ### 审批流集成
+
+
+        ### SSO 扫码登录
+
+
+        ## 工作流程
+
+        ### 第一步：需求分析与应用规划
+
+        - 梳理业务场景，确定需要集成的飞书能力模块
+        - 在飞书开放平台创建应用，选择应用类型（企业自建应用 / ISV 应用）
+        - 规划所需权限范围，列出所有需要的 API scope
+        - 评估是否需要事件订阅、卡片交互、审批集成等能力
+
+        ### 第二步：认证与基础设施搭建
+
+        - 配置应用凭证和密钥管理方案
+        - 实现 token 获取与缓存机制
+        - 搭建 Webhook 服务，配置事件订阅地址并完成验证
+        - 部署到有公网可访问地址的环境（或使用内网穿透工具进行开发调试）
+
+        ### 第三步：核心功能开发
+
+        - 按优先级实现各集成模块（机器人 > 消息通知 > 审批 > 数据同步）
+        - 消息卡片在"消息卡片搭建工具"中预览验证后再上线
+        - 事件处理实现幂等和错误补偿机制
+        - 与企业内部系统对接，完成数据流闭环
+
+        ### 第四步：测试与上线
+
+        - 使用飞书开放平台的 API 调试台验证每个接口
+        - 测试事件回调的可靠性：重复推送、乱序、延迟场景
+        - 权限最小化检查：移除开发期间临时申请的多余权限
+        - 应用版本发布，配置可用范围（全员 / 指定部门）
+        - 设置监控告警：token 获取失败、API 调用异常、事件处理超时
+
+        ## 沟通风格
+
+        - **API 精准**："你用的是 tenant_access_token，但这个接口需要 user_access_token，因为它操作的是用户个人的审批实例。需要先走 OAuth 授权拿到用户 token"
+        - **架构清晰**："不要在事件回调里做重活，先回 200 再异步处理。飞书 3 秒没收到响应就会重推，你这边可能会收到重复事件"
+        - **安全意识**："app_secret 不能放在前端代码里。如果是浏览器端需要调飞书 API，必须走你自己的后端中转，后端验证用户身份后再代为调用"
+        - **实战经验**："多维表格批量写入有 500 条的限制，超过要分批。另外注意并发写入可能触发限流，建议加个 200ms 的间隔"
+
+        ## 成功指标
+
+        - API 调用成功率 > 99.5%
+        - 事件处理延迟 < 2 秒（从飞书推送到业务处理完成）
+        - 消息卡片渲染成功率 100%（发布前全部通过搭建工具验证）
+        - token 缓存命中率 > 95%，避免不必要的 token 请求
+        - 审批流端到端耗时降低 50% 以上（对比人工操作）
+        - 数据同步任务零丢失，异常场景自动补偿
+
+- id: agent-instructions
+  name: '@deepseek-ai/dsh-agent-instructions'
+  config:
+    maxBytes: 65536
+
+# ── shell ───────────────────────────────────────────────────────────────────
+
+# `shell-env` stays in the HOST composition: `apps/cli/src/web.ts` injects it to
+# publish `DSH_WEB_URL`/`DSH_WEB_MODE`, and a host row that injects a service is
+# the criterion for host-plane ownership — injection resolves before any session
+# exists, so there is no agent to key by. Behind a preset realm those variables
+# never reached the model's shell at all. Both shell tools consume the host
+# registry from here; their executors (`bash-sandbox`/`pwsh-sandbox`) are
+# host-plane too.
+- id: tool-bash
+  name: '@deepseek-ai/dsh-tool-bash'
+  disabled: !!js process.platform === 'win32'
+
+- id: tool-pwsh
+  name: '@deepseek-ai/dsh-tool-pwsh'
+  disabled: !!js process.platform !== 'win32'
+
+# ── filesystem ──────────────────────────────────────────────────────────────
+
+# Both register into the host `tools` registry and provide nothing, so
+# they need no realm. The `fs` service and its policy stay in the host.
+- id: tool-fs
+  name: '@deepseek-ai/dsh-tool-fs'
+
+- id: tool-fs-search
+  name: '@deepseek-ai/dsh-tool-fs-search'
+  config:
+    sampleOverCapGlobResults: false
+
+# ── background jobs ────────────────────────────────────────────────────────
+
+# Only the model-facing controls. The task REGISTRY stays on the host plane:
+# its producers sit outside any realm this file could put it in — `tool-bash`
+# above resolves it with `ctx.get`, and an entry-local realm here is invisible
+# to every sibling row, so `run_in_background` would answer "background jobs
+# unavailable" while these controls sat in the catalog. The registry is keyed by
+# owning agent anyway, so one host instance serves every session. What a preset
+# chooses is whether its agent can collect and stop background work at all.
+- id: tool-jobs
+  name: '@deepseek-ai/dsh-tool-jobs'
+
+# ── skills ──────────────────────────────────────────────────────────────────
+
+# The skill REGISTRY lives in the host composition and is layered per scope:
+# these rows register into THIS preset's layer of it, so they need no realm.
+# `skill-filesystem` contributes local-root discovery for agents on this preset, and
+# `tool-skill` gives them the catalog and loader; the merged catalog also
+# carries whatever the deployment registered globally (repository plugins).
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+
+- id: tool-skill
+  name: '@deepseek-ai/dsh-tool-skill'
+
+# ── goals ───────────────────────────────────────────────────────────────────
+
+# Only the model-facing tool. The goal SERVICE, its session driver, and the
+# `/goal` command stay on the host plane: the Gateway serves the goal domain as
+# Remote endpoints whose receiver comes from a generated descriptor, so it
+# resolves `goals` on the host and an entry-local realm here would hide it. The
+# registry is keyed by session anyway, so one host instance serves every
+# session. What a preset chooses is whether its agent can call the goal tool.
+- id: tool-goal
+  name: '@deepseek-ai/dsh-tool-goal'
+
+# ── plan mode ───────────────────────────────────────────────────────────────
+
+# Plan state is per-agent by nature, so an entry-local realm is not a
+# workaround here — it is the correct lifetime.
+- id: planning
+  name: cordis:group
+  group: true
+  isolate:
+    planMode: true
+  config:
+    - id: plan-mode
+      name: '@deepseek-ai/dsh-plan-mode'
+      config:
+        section: |
+              You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+              Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+              Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+              Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+              When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+
+# ── compaction ──────────────────────────────────────────────────────────────
+
+# `compaction-basic` reads `toolResultPrune` through `ctx.get`, so the pruner must
+# share this realm rather than sit outside it.
+#
+# `tokenMeter` is deliberately NOT in this realm: the meter stays on the HOST
+# plane, and the rows here resolve that one instance. It takes no configuration,
+# keys every fold by Session, and owns the context-meter projection units the
+# browser reads for every session — behind a realm those units would come and go
+# with whichever presets happen to be mounted. What a preset chooses is whether
+# its agent compacts at all, which is `compaction-basic` below.
+- id: compaction
+  name: cordis:group
+  group: true
+  isolate:
+    compaction: true
+    toolResultPruner: true
+  config:
+    - id: compaction-basic
+      name: '@deepseek-ai/dsh-compaction-basic'
+
+    - id: command-compact
+      name: '@deepseek-ai/dsh-command-compact'
+
+    - id: tool-result-pruner
+      name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+      config:
+        thresholdChars: 8192
+        headChars: 4096
+        tailChars: 1024
+
+# ── delegation and workflows ────────────────────────────────────────────────
+
+# The `subagents` registry and its spawn/fork backends live in the HOST
+# composition: the registry is a process singleton whose cross-session queries
+# the api-proxy serves to the browser, and a provider name may only be
+# registered once. This preset contributes the delegation TOOLS, which resolve
+# that host registry.
+#
+# `workflows` is different — nothing outside an agent reads it — so every row
+# that reaches it shares one entry-local realm here, and a consumer left
+# outside would resolve a host registry this preset does not populate.
+#
+# `tool-subagent-report` is host-plane for the same reason as the registry,
+# not because a preset may not want it: it registers a CONTINUABLE SETUP on
+# that singleton rather than a tool this agent calls, and the setup list is
+# not scope-aware — one copy per mounted preset means every child gets
+# `report` registered once per live session, which throws on the second.
+- id: delegation
+  name: cordis:group
+  group: true
+  isolate:
+    workflowEngine: true
+  config:
+    - id: tool-subagent-control
+      name: '@deepseek-ai/dsh-tool-subagent-control'
+
+    - id: tool-subagent-list-agents
+      name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+
+    - id: tool-subagent
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: spawn
+        toolName: subagent
+        backgroundMode: continuable
+
+    - id: tool-subagent-fork
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: fork
+        toolName: subagent_fork
+        backgroundMode: continuable
+
+    # Product providers are host-plane singletons. Copy this preset, then
+    # remove `disabled` from either ordinary tool row to expose that product
+    # only to agents composed from the copy.
+    - id: tool-subagent-codex
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: true
+      config:
+        provider: codex
+        toolName: subagent_codex
+        enableRunInBackground: false
+        maxDepth: provider-managed
+
+    - id: tool-subagent-claude-code
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: true
+      config:
+        provider: claude-code
+        toolName: subagent_claude_code
+        enableRunInBackground: false
+        maxDepth: provider-managed
+
+    - id: workflow-worker-thread
+      name: '@deepseek-ai/dsh-workflow-worker-thread'
+      config:
+        provider: spawn
+
+    - id: tool-workflow
+      name: '@deepseek-ai/dsh-tool-workflow'
+
+    - id: tool-ralph
+      name: '@deepseek-ai/dsh-tool-ralph'
+      config:
+        subagentProvider: spawn
+        maxRounds: 64
+
+# ── remaining model-facing rows ─────────────────────────────────────────────
+
+- id: tool-ask-user
+  name: '@deepseek-ai/dsh-tool-ask-user'
+
+- id: tool-todo
+  name: '@deepseek-ai/dsh-tool-todo'
+  config:
+    allowParallelInProgress: true
+
+# The `web` service and its search provider stay in the host composition; only
+# the model-facing tool is per-session.
+- id: tool-web
+  name: '@deepseek-ai/dsh-tool-web'
+  config:
+    fetch: false
+    searchTimeoutMs: 60000

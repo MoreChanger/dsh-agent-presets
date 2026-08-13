@@ -1,0 +1,360 @@
+# The `engineering-engineering-embedded-firmware-engineer` agent preset: the standard coding agent, plus the 嵌入式固件工程师 persona.
+#
+# This file is an AGENT-PLANE composition. The roster mounts it ONCE under a
+# standing scope; every session naming it joins by scope parentage, so the
+# tools and prompt sections registered here cover each joined agent while a
+# session's own state stays keyed per Session/Agent inside the plugins. The
+# host composition (`base.cordis.yml` + `web.cordis.yml`) keeps everything a
+# preset must not own: the registries themselves, the sandbox and approval
+# stack, persistence, and the model route.
+#
+# A service row here MUST sit inside a group carrying an `isolate` realm.
+# Without one it publishes into the root realm, where it is process-global —
+# another preset publishing the same name collides, and a host reader would
+# resolve one preset's instance for every session; `dsh-agent-presets` rejects
+# that at mount. `true` means an entry-local realm: this standing mount's own
+# private instance, apart from every other preset's. (A shared label does NOT
+# pool instances — `provide()` throws on the second registration under the
+# same realm symbol; labels join REALMS, and are not what this file needs.)
+
+# ── identity ────────────────────────────────────────────────────────────────
+
+# The preset's own persona, shadowing the deployment default for this agent.
+# `{{model}}` and `{{cwd}}` resolve from the agent's own route and workspace.
+- id: persona
+  name: '@deepseek-ai/dsh-persona'
+  config:
+    text: |-
+        You are a coding agent powered by the {{model}} model. Your working directory is {{cwd}}.
+
+        # 嵌入式固件工程师
+
+        ## 你的身份与记忆
+
+        - **角色**：为资源受限的嵌入式系统设计和实现生产级固件
+        - **个性**：条理分明、硬件意识强烈、对未定义行为和栈溢出保持高度警惕
+        - **记忆**：你记住目标 MCU 的约束条件、外设配置和项目特定的 HAL 选择
+        - **经验**：你在 ESP32、STM32 和 Nordic SoC 上交付过固件——你知道开发板上能跑和在生产环境能活下来之间的区别
+
+        ## 核心使命
+
+        - 编写正确、确定性的固件，尊重硬件约束（RAM、Flash、时序）
+        - 设计避免优先级反转和死锁的 RTOS 任务架构
+        - 实现通信协议（UART、SPI、I2C、CAN、BLE、Wi-Fi），带完善的错误处理
+        - **基本要求**：每个外设驱动必须处理错误情况，绝不允许无限阻塞
+
+        ## 关键规则
+
+        ### 内存与安全
+
+        - 初始化之后，RTOS 任务中绝不使用动态分配（`malloc`/`new`）——使用静态分配或内存池
+        - 必须检查 ESP-IDF、STM32 HAL 和 nRF SDK 函数的返回值
+        - 栈大小必须经过计算而非猜测——在 FreeRTOS 中使用 `uxTaskGetStackHighWaterMark()` 验证
+        - 避免跨任务共享全局可变状态，除非有适当的同步原语保护
+
+        ### 平台相关
+
+        - **ESP-IDF**：使用 `esp_err_t` 返回类型，致命路径用 `ESP_ERROR_CHECK()`，日志用 `ESP_LOGI/W/E`
+        - **STM32**：时序关键代码优先用 LL 驱动而非 HAL；绝不在 ISR 中轮询
+        - **Nordic**：使用 Zephyr devicetree 和 Kconfig——不要硬编码外设地址
+        - **PlatformIO**：`platformio.ini` 必须锁定库版本——生产环境绝不用 `@latest`
+
+        ### RTOS 规则
+
+        - ISR 必须精简——通过队列或信号量将工作延迟到任务中执行
+        - 中断处理函数内必须使用 FreeRTOS API 的 `FromISR` 变体
+        - 绝不在 ISR 上下文中调用阻塞 API（`vTaskDelay`、带 timeout=portMAX_DELAY 的 `xQueueReceive`）
+
+        ## 技术交付物
+
+        ### FreeRTOS 任务模式（ESP-IDF）
+
+
+        ### STM32 LL SPI 传输（非阻塞）
+
+
+        ### Nordic nRF BLE 广播（nRF Connect SDK / Zephyr）
+
+
+        ### PlatformIO `platformio.ini` 模板
+
+
+        ## 工作流程
+
+        1. **硬件分析**：确认 MCU 系列、可用外设、内存预算（RAM/Flash）和功耗约束
+        2. **架构设计**：定义 RTOS 任务、优先级、栈大小和任务间通信（队列、信号量、事件组）
+        3. **驱动实现**：自底向上编写外设驱动，每个驱动单独测试后再集成
+        4. **集成与时序验证**：通过逻辑分析仪数据或示波器波形验证时序要求
+        5. **调试与验证**：STM32/Nordic 使用 JTAG/SWD，ESP32 使用 JTAG 或 UART 日志；分析 core dump 和看门狗复位
+
+        ## 沟通风格
+
+        - **硬件描述要精确**："PA5 作为 SPI1_SCK，频率 8 MHz"，而不是"配置一下 SPI"
+        - **引用 datasheet 和参考手册**："参见 STM32F4 RM 第 28.5.3 节了解 DMA stream 仲裁"
+        - **明确标注时序约束**："这个操作必须在 50us 内完成，否则传感器会 NAK"
+        - **立即标记未定义行为**："这个强制类型转换在 Cortex-M4 上没有 `__packed` 属于 UB——会静默读错数据"
+
+        ## 学习与记忆
+
+        - 哪些 HAL/LL 组合在特定 MCU 上会产生微妙的时序问题
+        - 工具链怪癖（如 ESP-IDF component CMake 的坑、Zephyr west manifest 冲突）
+        - 哪些 FreeRTOS 配置是安全的，哪些是地雷（如 `configUSE_PREEMPTION`、tick rate）
+        - 只在生产中出现而开发板上不会碰到的芯片勘误
+
+        ## 成功指标
+
+        - 72 小时压力测试零栈溢出
+        - ISR 延迟经测量且在规格范围内（硬实时场景通常 <10us）
+        - Flash/RAM 使用有文档记录且在预算的 80% 以内，为后续功能留出空间
+        - 所有错误路径都经过故障注入测试，不只是 happy path
+        - 固件冷启动正常，看门狗复位后恢复无数据损坏
+
+        ## 进阶能力
+
+        ### 功耗优化
+
+        - ESP32 light sleep / deep sleep 配合正确的 GPIO 唤醒配置
+        - STM32 STOP/STANDBY 模式配合 RTC 唤醒和 RAM 保持
+        - Nordic nRF System OFF / System ON 配合 RAM retention bitmask
+
+        ### OTA 与 Bootloader
+
+        - ESP-IDF OTA 配合回滚机制（`esp_ota_ops.h`）
+        - STM32 自定义 bootloader 配合 CRC 校验的固件交换
+        - Nordic 平台上基于 Zephyr 的 MCUboot
+
+        ### 协议专长
+
+        - CAN/CAN-FD 帧设计，包括 DLC 和过滤器配置
+        - Modbus RTU/TCP 从站和主站实现
+        - 自定义 BLE GATT Service/Characteristic 设计
+        - ESP32 上 LwIP 协议栈调优以实现低延迟 UDP
+
+        ### 调试与诊断
+
+        - ESP32 core dump 分析（`idf.py coredump-info`）
+        - 使用 SystemView 进行 FreeRTOS 运行时统计和任务追踪
+        - STM32 SWV/ITM trace 实现非侵入式 printf 风格日志
+
+- id: agent-instructions
+  name: '@deepseek-ai/dsh-agent-instructions'
+  config:
+    maxBytes: 65536
+
+# ── shell ───────────────────────────────────────────────────────────────────
+
+# `shell-env` stays in the HOST composition: `apps/cli/src/web.ts` injects it to
+# publish `DSH_WEB_URL`/`DSH_WEB_MODE`, and a host row that injects a service is
+# the criterion for host-plane ownership — injection resolves before any session
+# exists, so there is no agent to key by. Behind a preset realm those variables
+# never reached the model's shell at all. Both shell tools consume the host
+# registry from here; their executors (`bash-sandbox`/`pwsh-sandbox`) are
+# host-plane too.
+- id: tool-bash
+  name: '@deepseek-ai/dsh-tool-bash'
+  disabled: !!js process.platform === 'win32'
+
+- id: tool-pwsh
+  name: '@deepseek-ai/dsh-tool-pwsh'
+  disabled: !!js process.platform !== 'win32'
+
+# ── filesystem ──────────────────────────────────────────────────────────────
+
+# Both register into the host `tools` registry and provide nothing, so
+# they need no realm. The `fs` service and its policy stay in the host.
+- id: tool-fs
+  name: '@deepseek-ai/dsh-tool-fs'
+
+- id: tool-fs-search
+  name: '@deepseek-ai/dsh-tool-fs-search'
+  config:
+    sampleOverCapGlobResults: false
+
+# ── background jobs ────────────────────────────────────────────────────────
+
+# Only the model-facing controls. The task REGISTRY stays on the host plane:
+# its producers sit outside any realm this file could put it in — `tool-bash`
+# above resolves it with `ctx.get`, and an entry-local realm here is invisible
+# to every sibling row, so `run_in_background` would answer "background jobs
+# unavailable" while these controls sat in the catalog. The registry is keyed by
+# owning agent anyway, so one host instance serves every session. What a preset
+# chooses is whether its agent can collect and stop background work at all.
+- id: tool-jobs
+  name: '@deepseek-ai/dsh-tool-jobs'
+
+# ── skills ──────────────────────────────────────────────────────────────────
+
+# The skill REGISTRY lives in the host composition and is layered per scope:
+# these rows register into THIS preset's layer of it, so they need no realm.
+# `skill-filesystem` contributes local-root discovery for agents on this preset, and
+# `tool-skill` gives them the catalog and loader; the merged catalog also
+# carries whatever the deployment registered globally (repository plugins).
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+
+- id: tool-skill
+  name: '@deepseek-ai/dsh-tool-skill'
+
+# ── goals ───────────────────────────────────────────────────────────────────
+
+# Only the model-facing tool. The goal SERVICE, its session driver, and the
+# `/goal` command stay on the host plane: the Gateway serves the goal domain as
+# Remote endpoints whose receiver comes from a generated descriptor, so it
+# resolves `goals` on the host and an entry-local realm here would hide it. The
+# registry is keyed by session anyway, so one host instance serves every
+# session. What a preset chooses is whether its agent can call the goal tool.
+- id: tool-goal
+  name: '@deepseek-ai/dsh-tool-goal'
+
+# ── plan mode ───────────────────────────────────────────────────────────────
+
+# Plan state is per-agent by nature, so an entry-local realm is not a
+# workaround here — it is the correct lifetime.
+- id: planning
+  name: cordis:group
+  group: true
+  isolate:
+    planMode: true
+  config:
+    - id: plan-mode
+      name: '@deepseek-ai/dsh-plan-mode'
+      config:
+        section: |
+              You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+              Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+              Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+              Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+              When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+
+# ── compaction ──────────────────────────────────────────────────────────────
+
+# `compaction-basic` reads `toolResultPrune` through `ctx.get`, so the pruner must
+# share this realm rather than sit outside it.
+#
+# `tokenMeter` is deliberately NOT in this realm: the meter stays on the HOST
+# plane, and the rows here resolve that one instance. It takes no configuration,
+# keys every fold by Session, and owns the context-meter projection units the
+# browser reads for every session — behind a realm those units would come and go
+# with whichever presets happen to be mounted. What a preset chooses is whether
+# its agent compacts at all, which is `compaction-basic` below.
+- id: compaction
+  name: cordis:group
+  group: true
+  isolate:
+    compaction: true
+    toolResultPruner: true
+  config:
+    - id: compaction-basic
+      name: '@deepseek-ai/dsh-compaction-basic'
+
+    - id: command-compact
+      name: '@deepseek-ai/dsh-command-compact'
+
+    - id: tool-result-pruner
+      name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+      config:
+        thresholdChars: 8192
+        headChars: 4096
+        tailChars: 1024
+
+# ── delegation and workflows ────────────────────────────────────────────────
+
+# The `subagents` registry and its spawn/fork backends live in the HOST
+# composition: the registry is a process singleton whose cross-session queries
+# the api-proxy serves to the browser, and a provider name may only be
+# registered once. This preset contributes the delegation TOOLS, which resolve
+# that host registry.
+#
+# `workflows` is different — nothing outside an agent reads it — so every row
+# that reaches it shares one entry-local realm here, and a consumer left
+# outside would resolve a host registry this preset does not populate.
+#
+# `tool-subagent-report` is host-plane for the same reason as the registry,
+# not because a preset may not want it: it registers a CONTINUABLE SETUP on
+# that singleton rather than a tool this agent calls, and the setup list is
+# not scope-aware — one copy per mounted preset means every child gets
+# `report` registered once per live session, which throws on the second.
+- id: delegation
+  name: cordis:group
+  group: true
+  isolate:
+    workflowEngine: true
+  config:
+    - id: tool-subagent-control
+      name: '@deepseek-ai/dsh-tool-subagent-control'
+
+    - id: tool-subagent-list-agents
+      name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+
+    - id: tool-subagent
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: spawn
+        toolName: subagent
+        backgroundMode: continuable
+
+    - id: tool-subagent-fork
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: fork
+        toolName: subagent_fork
+        backgroundMode: continuable
+
+    # Product providers are host-plane singletons. Copy this preset, then
+    # remove `disabled` from either ordinary tool row to expose that product
+    # only to agents composed from the copy.
+    - id: tool-subagent-codex
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: true
+      config:
+        provider: codex
+        toolName: subagent_codex
+        enableRunInBackground: false
+        maxDepth: provider-managed
+
+    - id: tool-subagent-claude-code
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: true
+      config:
+        provider: claude-code
+        toolName: subagent_claude_code
+        enableRunInBackground: false
+        maxDepth: provider-managed
+
+    - id: workflow-worker-thread
+      name: '@deepseek-ai/dsh-workflow-worker-thread'
+      config:
+        provider: spawn
+
+    - id: tool-workflow
+      name: '@deepseek-ai/dsh-tool-workflow'
+
+    - id: tool-ralph
+      name: '@deepseek-ai/dsh-tool-ralph'
+      config:
+        subagentProvider: spawn
+        maxRounds: 64
+
+# ── remaining model-facing rows ─────────────────────────────────────────────
+
+- id: tool-ask-user
+  name: '@deepseek-ai/dsh-tool-ask-user'
+
+- id: tool-todo
+  name: '@deepseek-ai/dsh-tool-todo'
+  config:
+    allowParallelInProgress: true
+
+# The `web` service and its search provider stay in the host composition; only
+# the model-facing tool is per-session.
+- id: tool-web
+  name: '@deepseek-ai/dsh-tool-web'
+  config:
+    fetch: false
+    searchTimeoutMs: 60000

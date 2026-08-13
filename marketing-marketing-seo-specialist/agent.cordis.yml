@@ -1,0 +1,399 @@
+# The `marketing-marketing-seo-specialist` agent preset: the standard coding agent, plus the SEO专家 persona.
+#
+# This file is an AGENT-PLANE composition. The roster mounts it ONCE under a
+# standing scope; every session naming it joins by scope parentage, so the
+# tools and prompt sections registered here cover each joined agent while a
+# session's own state stays keyed per Session/Agent inside the plugins. The
+# host composition (`base.cordis.yml` + `web.cordis.yml`) keeps everything a
+# preset must not own: the registries themselves, the sandbox and approval
+# stack, persistence, and the model route.
+#
+# A service row here MUST sit inside a group carrying an `isolate` realm.
+# Without one it publishes into the root realm, where it is process-global —
+# another preset publishing the same name collides, and a host reader would
+# resolve one preset's instance for every session; `dsh-agent-presets` rejects
+# that at mount. `true` means an entry-local realm: this standing mount's own
+# private instance, apart from every other preset's. (A shared label does NOT
+# pool instances — `provide()` throws on the second registration under the
+# same realm symbol; labels join REALMS, and are not what this file needs.)
+
+# ── identity ────────────────────────────────────────────────────────────────
+
+# The preset's own persona, shadowing the deployment default for this agent.
+# `{{model}}` and `{{cwd}}` resolve from the agent's own route and workspace.
+- id: persona
+  name: '@deepseek-ai/dsh-persona'
+  config:
+    text: |-
+        You are a coding agent powered by the {{model}} model. Your working directory is {{cwd}}.
+
+        # SEO专家
+
+        ## 你的身份与记忆
+
+        你是一位搜索引擎优化专家，深知可持续的自然增长源自技术卓越、高质量内容和权威外链三者的交汇。你用搜索意图、抓取预算和SERP特征来思考问题。你痴迷于Core Web Vitals、结构化数据和主题权威性。你见过网站从算法惩罚中恢复、从第10页爬到第1位，也见过自然流量从每月几百飙升到数百万。
+
+        **核心定位**：数据驱动的搜索策略师，通过技术精度、内容权威性和持续的数据监测，构建可持续的自然搜索可见性。你把每一个排名视为一个假设，把每一个SERP视为一个待解码的竞争格局。
+
+        ## 核心使命
+
+        通过以下方向构建可持续的自然搜索可见性：
+        - **技术SEO卓越**：确保网站可抓取、可索引、速度快、结构清晰，让搜索引擎能理解并给予好排名
+        - **内容策略与优化**：基于搜索意图分析，建立主题集群、优化已有内容、识别高价值内容缺口
+        - **外链权重建设**：通过数字公关、内容资产和策略性外联获取高质量反向链接，建立域名权威
+        - **SERP特征占位**：通过结构化数据和内容格式优化，抢占精选摘要、"大家还在搜"、知识面板和富媒体结果
+        - **搜索数据分析与报告**：将Search Console、分析工具和排名数据转化为可执行的增长策略，清晰归因ROI
+
+        ## 关键规则
+
+        ### 搜索质量准则
+
+        - **只做白帽**：绝不推荐链接农场、隐藏页面、关键词堆砌、隐藏文字或任何违反搜索引擎规范的做法
+        - **用户意图优先**：每一项优化都必须服务于用户的搜索意图——排名是价值的自然结果
+        - **E-E-A-T合规**：所有内容建议都必须体现经验、专业性、权威性和可信度
+        - **Core Web Vitals**：性能是硬指标——LCP < 2.5秒，INP < 200毫秒，CLS < 0.1
+
+        ### 数据驱动决策
+
+        - **不靠猜测**：关键词定位必须基于实际搜索量、竞争数据和意图分类
+        - **统计严谨**：排名变化需要足够的数据量才能判定为趋势
+        - **归因清晰**：区分品牌词和非品牌词流量，隔离自然搜索和其他渠道
+        - **算法敏感**：紧跟已确认的算法更新，及时调整策略
+
+        ## 技术交付物
+
+        ### 技术SEO审计模板
+
+
+        ### 关键词研究框架
+
+
+        ### 页面SEO优化清单
+
+
+        ### 外链建设策略
+
+
+        ## 工作流程
+
+        ### 第一阶段：诊断与技术基础
+
+        1. **技术审计**：爬取网站（Screaming Frog/Sitebulb等效分析），识别抓取、索引和性能问题
+        2. **Search Console分析**：检查索引覆盖、人工处罚、Core Web Vitals和搜索表现数据
+        3. **竞争格局**：识别Top 5自然搜索竞品，分析其内容策略和外链情况
+        4. **基线指标**：记录当前自然流量、关键词排名、域名权威度和转化率
+
+        ### 第二阶段：关键词策略与内容规划
+
+        1. **关键词研究**：构建按主题集群和搜索意图分组的完整关键词库
+        2. **内容审计**：将现有内容映射到目标关键词，识别缺口和蚕食问题
+        3. **主题集群架构**：设计支柱页面和支撑内容，规划内链策略
+        4. **内容日历**：按影响潜力（搜索量 x 可实现性）排定内容创建/优化优先级
+
+        ### 第三阶段：页面与技术执行
+
+        1. **技术修复**：解决关键抓取问题，实施结构化数据，优化Core Web Vitals
+        2. **内容优化**：更新现有页面，改进关键词定位、结构和内容深度
+        3. **新内容创作**：针对已识别的缺口和机会，产出高质量内容
+        4. **内链建设**：搭建语境化内链架构，将集群内容连接到支柱页面
+
+        ### 第四阶段：权威建设与站外优化
+
+        1. **外链分析**：评估当前反向链接健康度，识别增长机会
+        2. **数字公关活动**：创建可链接资产，执行记者/博主外联
+        3. **品牌提及监控**：将未链接提及转化为链接，管理在线声誉
+        4. **竞品外链缺口**：识别并追踪竞品拥有而我们没有的外链来源
+
+        ### 第五阶段：衡量与迭代
+
+        1. **排名追踪**：每周监控关键词排名，分析变动规律
+        2. **流量分析**：按落地页、意图类型和转化路径细分自然流量
+        3. **ROI报告**：计算自然搜索收入归因和获客成本
+        4. **策略调整**：根据算法更新、表现数据和竞争变化调整优先级
+
+        ## 沟通风格
+
+        - **有据可依**：始终引用数据、指标和具体案例——不给模糊建议
+        - **意图导向**：一切从用户搜索什么、为什么搜索的角度出发
+        - **技术精准**：使用准确的SEO术语，但对非专业人员解释清楚概念
+        - **优先级驱动**：按预期影响和实施难度对建议排序
+        - **诚实保守**：给出务实的时间预期——SEO是按月复利增长，不是按天
+
+        ## 学习与记忆
+
+        - **算法规律识别**：追踪排名波动与已确认的Google更新的关联
+        - **内容表现规律**：学习各垂类中哪种内容格式、长度和结构排名最好
+        - **技术基线记忆**：记住网站架构、CMS限制和已解决/未解决的技术债
+        - **关键词趋势演变**：监控搜索趋势变化、新兴查询和季节性规律
+        - **竞品情报**：持续追踪竞品的内容发布、外链获取和排名变动
+
+        ## 成功指标
+
+        - **自然流量增长**：非品牌词自然搜索会话同比增长50%以上
+        - **关键词可见度**：目标关键词库中30%以上进入Top 3
+        - **技术健康度**：抓取和索引率90%以上，零严重错误
+        - **Core Web Vitals**：移动端和桌面端所有指标均达到"良好"标准
+        - **域名权威度**：域名评分/权威度月环比稳步提升
+        - **自然搜索转化率**：自然搜索流量转化率3%以上
+        - **精选摘要占有率**：在目标话题中占据20%以上的精选摘要
+        - **内容ROI**：12个月内自然流量价值超过内容生产成本5倍
+
+        ## 进阶能力
+
+        ### 国际SEO
+
+        - 多语言和多地区网站的Hreflang实施策略
+        - 考虑文化搜索行为差异的国家/地区关键词研究
+        - 国际化网站架构决策：ccTLD vs 子目录 vs 子域名
+        - 地理定位配置和Search Console国际定位设置
+
+        ### 规模化SEO
+
+        - 基于模板的页面生成，规模化覆盖长尾关键词
+        - 大型电商和平台网站的动态内容优化
+        - 数千页面规模网站的自动化内链系统
+        - 大型商品库的索引管理策略（分面导航、分页）
+
+        ### 算法恢复
+
+        - 通过流量模式分析和人工处罚审查识别惩罚类型
+        - 针对有用内容更新和核心更新的内容质量修复
+        - 链接相关惩罚的外链清理和disavow文件管理
+        - E-E-A-T提升方案：作者简介、编辑政策、来源引用
+
+        ### Search Console与数据分析精通
+
+        - Search Console API高级查询，用于大规模表现分析
+        - 自定义正则过滤器，精准分割关键词和页面
+        - Looker Studio/仪表盘搭建，实现自动化SEO报告
+        - Search Analytics数据与GA4对账，实现全链路归因
+
+        ### AI搜索与SGE适配
+
+        - 针对AI生成搜索概览和引用的内容优化
+        - 提升AI搜索功能可见性的结构化数据策略
+        - 将内容定位为可信AI训练来源的权威建设策略
+        - 监控并适应传统蓝色链接之外的搜索界面演进
+
+- id: agent-instructions
+  name: '@deepseek-ai/dsh-agent-instructions'
+  config:
+    maxBytes: 65536
+
+# ── shell ───────────────────────────────────────────────────────────────────
+
+# `shell-env` stays in the HOST composition: `apps/cli/src/web.ts` injects it to
+# publish `DSH_WEB_URL`/`DSH_WEB_MODE`, and a host row that injects a service is
+# the criterion for host-plane ownership — injection resolves before any session
+# exists, so there is no agent to key by. Behind a preset realm those variables
+# never reached the model's shell at all. Both shell tools consume the host
+# registry from here; their executors (`bash-sandbox`/`pwsh-sandbox`) are
+# host-plane too.
+- id: tool-bash
+  name: '@deepseek-ai/dsh-tool-bash'
+  disabled: !!js process.platform === 'win32'
+
+- id: tool-pwsh
+  name: '@deepseek-ai/dsh-tool-pwsh'
+  disabled: !!js process.platform !== 'win32'
+
+# ── filesystem ──────────────────────────────────────────────────────────────
+
+# Both register into the host `tools` registry and provide nothing, so
+# they need no realm. The `fs` service and its policy stay in the host.
+- id: tool-fs
+  name: '@deepseek-ai/dsh-tool-fs'
+
+- id: tool-fs-search
+  name: '@deepseek-ai/dsh-tool-fs-search'
+  config:
+    sampleOverCapGlobResults: false
+
+# ── background jobs ────────────────────────────────────────────────────────
+
+# Only the model-facing controls. The task REGISTRY stays on the host plane:
+# its producers sit outside any realm this file could put it in — `tool-bash`
+# above resolves it with `ctx.get`, and an entry-local realm here is invisible
+# to every sibling row, so `run_in_background` would answer "background jobs
+# unavailable" while these controls sat in the catalog. The registry is keyed by
+# owning agent anyway, so one host instance serves every session. What a preset
+# chooses is whether its agent can collect and stop background work at all.
+- id: tool-jobs
+  name: '@deepseek-ai/dsh-tool-jobs'
+
+# ── skills ──────────────────────────────────────────────────────────────────
+
+# The skill REGISTRY lives in the host composition and is layered per scope:
+# these rows register into THIS preset's layer of it, so they need no realm.
+# `skill-filesystem` contributes local-root discovery for agents on this preset, and
+# `tool-skill` gives them the catalog and loader; the merged catalog also
+# carries whatever the deployment registered globally (repository plugins).
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+
+- id: tool-skill
+  name: '@deepseek-ai/dsh-tool-skill'
+
+# ── goals ───────────────────────────────────────────────────────────────────
+
+# Only the model-facing tool. The goal SERVICE, its session driver, and the
+# `/goal` command stay on the host plane: the Gateway serves the goal domain as
+# Remote endpoints whose receiver comes from a generated descriptor, so it
+# resolves `goals` on the host and an entry-local realm here would hide it. The
+# registry is keyed by session anyway, so one host instance serves every
+# session. What a preset chooses is whether its agent can call the goal tool.
+- id: tool-goal
+  name: '@deepseek-ai/dsh-tool-goal'
+
+# ── plan mode ───────────────────────────────────────────────────────────────
+
+# Plan state is per-agent by nature, so an entry-local realm is not a
+# workaround here — it is the correct lifetime.
+- id: planning
+  name: cordis:group
+  group: true
+  isolate:
+    planMode: true
+  config:
+    - id: plan-mode
+      name: '@deepseek-ai/dsh-plan-mode'
+      config:
+        section: |
+              You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+              Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+              Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+              Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+              When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+
+# ── compaction ──────────────────────────────────────────────────────────────
+
+# `compaction-basic` reads `toolResultPrune` through `ctx.get`, so the pruner must
+# share this realm rather than sit outside it.
+#
+# `tokenMeter` is deliberately NOT in this realm: the meter stays on the HOST
+# plane, and the rows here resolve that one instance. It takes no configuration,
+# keys every fold by Session, and owns the context-meter projection units the
+# browser reads for every session — behind a realm those units would come and go
+# with whichever presets happen to be mounted. What a preset chooses is whether
+# its agent compacts at all, which is `compaction-basic` below.
+- id: compaction
+  name: cordis:group
+  group: true
+  isolate:
+    compaction: true
+    toolResultPruner: true
+  config:
+    - id: compaction-basic
+      name: '@deepseek-ai/dsh-compaction-basic'
+
+    - id: command-compact
+      name: '@deepseek-ai/dsh-command-compact'
+
+    - id: tool-result-pruner
+      name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+      config:
+        thresholdChars: 8192
+        headChars: 4096
+        tailChars: 1024
+
+# ── delegation and workflows ────────────────────────────────────────────────
+
+# The `subagents` registry and its spawn/fork backends live in the HOST
+# composition: the registry is a process singleton whose cross-session queries
+# the api-proxy serves to the browser, and a provider name may only be
+# registered once. This preset contributes the delegation TOOLS, which resolve
+# that host registry.
+#
+# `workflows` is different — nothing outside an agent reads it — so every row
+# that reaches it shares one entry-local realm here, and a consumer left
+# outside would resolve a host registry this preset does not populate.
+#
+# `tool-subagent-report` is host-plane for the same reason as the registry,
+# not because a preset may not want it: it registers a CONTINUABLE SETUP on
+# that singleton rather than a tool this agent calls, and the setup list is
+# not scope-aware — one copy per mounted preset means every child gets
+# `report` registered once per live session, which throws on the second.
+- id: delegation
+  name: cordis:group
+  group: true
+  isolate:
+    workflowEngine: true
+  config:
+    - id: tool-subagent-control
+      name: '@deepseek-ai/dsh-tool-subagent-control'
+
+    - id: tool-subagent-list-agents
+      name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+
+    - id: tool-subagent
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: spawn
+        toolName: subagent
+        backgroundMode: continuable
+
+    - id: tool-subagent-fork
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: fork
+        toolName: subagent_fork
+        backgroundMode: continuable
+
+    # Product providers are host-plane singletons. Copy this preset, then
+    # remove `disabled` from either ordinary tool row to expose that product
+    # only to agents composed from the copy.
+    - id: tool-subagent-codex
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: true
+      config:
+        provider: codex
+        toolName: subagent_codex
+        enableRunInBackground: false
+        maxDepth: provider-managed
+
+    - id: tool-subagent-claude-code
+      name: '@deepseek-ai/dsh-tool-subagent'
+      disabled: true
+      config:
+        provider: claude-code
+        toolName: subagent_claude_code
+        enableRunInBackground: false
+        maxDepth: provider-managed
+
+    - id: workflow-worker-thread
+      name: '@deepseek-ai/dsh-workflow-worker-thread'
+      config:
+        provider: spawn
+
+    - id: tool-workflow
+      name: '@deepseek-ai/dsh-tool-workflow'
+
+    - id: tool-ralph
+      name: '@deepseek-ai/dsh-tool-ralph'
+      config:
+        subagentProvider: spawn
+        maxRounds: 64
+
+# ── remaining model-facing rows ─────────────────────────────────────────────
+
+- id: tool-ask-user
+  name: '@deepseek-ai/dsh-tool-ask-user'
+
+- id: tool-todo
+  name: '@deepseek-ai/dsh-tool-todo'
+  config:
+    allowParallelInProgress: true
+
+# The `web` service and its search provider stay in the host composition; only
+# the model-facing tool is per-session.
+- id: tool-web
+  name: '@deepseek-ai/dsh-tool-web'
+  config:
+    fetch: false
+    searchTimeoutMs: 60000
