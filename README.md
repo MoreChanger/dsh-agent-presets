@@ -29,7 +29,19 @@ Copy-Item .\frontend-developer $env:USERPROFILE\.dsh\.agent-presets\ -Recurse
 cp -r ./frontend-developer ~/.dsh/.agent-presets/
 ```
 
-### 安装全部预设
+### 一键安装全部预设
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+```bash
+# Linux/macOS
+bash install.sh
+```
+
+脚本会克隆(或更新)本仓库并把全部预设目录复制到 `~/.dsh/.agent-presets/`。也可以手动操作:
 
 ```powershell
 # Windows
@@ -46,7 +58,7 @@ mkdir -p ~/.dsh/.agent-presets
 find /tmp/dsh-agent-presets -maxdepth 1 -mindepth 1 -type d -exec cp -r {} ~/.dsh/.agent-presets/ \;
 ```
 
-更新全部预设(覆盖本地改动):
+更新全部预设:直接重新运行上面的安装脚本(会自动 `git pull` 后重新复制),或手动执行:
 
 ```bash
 cd /tmp/dsh-agent-presets && git pull
