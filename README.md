@@ -6,8 +6,7 @@
 
 | 类别 | 数量 | 说明 |
 |---|---|---|
-| 角色预设(engineering/design/marketing/…共 19 个分类) | 267 | 基于 `standard` 完整工具集,persona 改编自 [agency-agents-zh](https://github.com/jnMetaCode/agency-agents-zh) 的 agent 定义 |
-| 手工精修角色 | 2 | `frontend-developer`(前端开发者)、`backend-architect`(后端架构师) |
+| 角色预设(engineering/design/marketing/…共 19 个分类) | 269 | 基于 `standard` 完整工具集,persona 改编自 [agency-agents-zh](https://github.com/jnMetaCode/agency-agents-zh) 的 agent 定义 |
 | 队长模式 | 1 | `team-captain`(队长)——多智能体团队编排:分析需求 → 从预设 roster 自动选角 → 并行派发后台子代理(人格原文注入)→ 协调汇总 |
 
 每个预设目录包含:
