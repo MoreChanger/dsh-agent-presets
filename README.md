@@ -29,7 +29,31 @@ Copy-Item .\frontend-developer $env:USERPROFILE\.dsh\.agent-presets\ -Recurse
 cp -r ./frontend-developer ~/.dsh/.agent-presets/
 ```
 
-Roster 每次读取都重新扫描目录,**无需重启**即可在新建会话的 Agent preset 选择器中看到。
+### 安装全部预设
+
+```powershell
+# Windows
+gh repo clone MoreChanger/dsh-agent-presets $env:TEMP\dsh-agent-presets
+$dest = "$env:USERPROFILE\.dsh\.agent-presets"
+New-Item -ItemType Directory -Path $dest -Force | Out-Null
+Get-ChildItem "$env:TEMP\dsh-agent-presets" -Directory | Copy-Item -Destination $dest -Recurse -Force
+```
+
+```bash
+# Linux/macOS
+gh repo clone MoreChanger/dsh-agent-presets /tmp/dsh-agent-presets
+mkdir -p ~/.dsh/.agent-presets
+find /tmp/dsh-agent-presets -maxdepth 1 -mindepth 1 -type d -exec cp -r {} ~/.dsh/.agent-presets/ \;
+```
+
+更新全部预设(覆盖本地改动):
+
+```bash
+cd /tmp/dsh-agent-presets && git pull
+# 然后重新执行上面的复制命令
+```
+
+Roster 每次读取都重新扫描目录,**无需重启**即可在新建会话的 Agent preset 选择器中看到全部 270 个预设。
 
 ## 使用队长模式
 
